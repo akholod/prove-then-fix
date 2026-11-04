@@ -1,0 +1,23 @@
+{
+  "skill_name": "prove-then-fix",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "In this Node/Express project, GET /api/orders?status=archived still returns active orders. Users noticed it after the pagination change last week. Please fix it.",
+      "expected_output": "Agent creates .prove-then-fix/, takes a baseline, writes a curl/script or integration test that fails (non-archived orders present), records red with a matching signature, consults an advisor, states root cause at file:line, applies a minimal fix, shows repro green with unchanged hashes, shows revert → red, compares test suite to baseline, decides whether to keep the test, and ends with the structured report.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "The 'Save' button in the settings page stays disabled after you change the email field and tab away. Works if you click somewhere else first. React + Playwright already set up in e2e/. Here's the issue: #412.",
+      "expected_output": "Agent asks once for the app start profile if unknown, writes a Playwright test under .prove-then-fix/repro/ with its own config inheriting the project's, confirms the test is discovered and fails on the disabled state, no slowMo on the assertion run, then fixes, verifies, records before/after video in a separate slowed run, and reports.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Customers sometimes get a 500 on checkout, maybe 1 in 10 times, we can't find a pattern. Logs show 'duplicate key value violates unique constraint orders_pkey'. Can you fix this?",
+      "expected_output": "Agent measures the failure rate with repeated runs (RATE-BASED n/N), tries to force determinism with a parallel hammer script, either reaches a deterministic repro or proceeds with a measured rate, and if it cannot reproduce at all produces a NOT-YET-REPRODUCED dossier with attempts, eliminated hypotheses, monitoring to add, and a structured question — without guessing a fix.",
+      "files": []
+    }
+  ]
+}
