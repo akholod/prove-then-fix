@@ -113,8 +113,9 @@ later phase is cheap only because the earlier one is done.
 ### P2 — Advisor gate
 
 Hand the report, the repro files and the failure output to a second opinion and ask it to refute
-the repro — the prompt, the executor order (external CLI → clean-context subagent → your own
-separate pass) and how to treat the answer are in [references/advisor.md](references/advisor.md).
+the repro — the prompt, the executor order (pi/OpenCode: read-only harness agent on another
+model first; Claude Code: `codex exec` first; then other CLI → clean-context subagent → your
+own separate pass) and how to treat the answer are in [references/advisor.md](references/advisor.md).
 A concrete objection becomes an experiment. If the repro is rejected, build a new one with the
 objection in mind; do not patch the same test until it is accepted.
 
@@ -209,5 +210,5 @@ may download the tool.
 | browser repro | Playwright in the project, `playwright-cli` | curl against the server; skip the visual part and say so |
 | JSON in shell scripts | `jq` | `python3 -c`, `grep` |
 | before/after video | Playwright `video: 'on'`, ffmpeg | screenshots; failing that, a text log |
-| advisor | `codex exec` or another second-model CLI | clean-context subagent; else your own separate adversarial pass |
+| advisor | pi/OpenCode: read-only harness agent on another model (opium `senior`); Claude Code: `codex exec`; or another second-model CLI | clean-context subagent; else your own separate adversarial pass |
 | question to the user | a structured question tool with options | numbered options in prose |

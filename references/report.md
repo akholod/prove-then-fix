@@ -33,7 +33,7 @@ Written at the end of every phase. A new session reads it and resumes at `phase`
     "green": null
   },
   "advisor": [
-    { "n": 1, "executor": "codex exec", "objections": 1, "outcome": "experiment run, objection did not hold" }
+    { "n": 1, "executor": "senior", "runId": "<id, background runs only>", "objections": 1, "outcome": "experiment run, objection did not hold" }
   ],
   "root_cause": "src/orders/query.ts:88 — status filter applied after pagination",
   "fix_patch": "fix.patch",

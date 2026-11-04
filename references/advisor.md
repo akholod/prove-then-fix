@@ -41,7 +41,18 @@ Do not approve. Return only concrete objections and experiments. If you find not
 
 ## Executors, first available wins
 
-1. **`codex exec`** directly — no wrapper needed:
+The order depends on the harness. In **pi** and **OpenCode** start with 1: their named subagents
+carry their own model config, so a second model is already inside the harness. In **Claude Code**
+skip 1 and start with 2: its subagents run Claude models, the same family as you.
+
+1. **A read-only harness agent on a different model** (pi with opium: `agent({ agent: "senior",
+   task: <prompt> })`; OpenCode: a read-only agent configured with another provider's model).
+   The task is the prompt file's content verbatim — nothing from the conversation or `notes.md`.
+   Skip it if the agent can edit files or runs on the same model as you. Such runs are often
+   background: record the run id in `state.json` (`advisor[].runId`) before ending the turn, so a
+   resumed session waits for that run instead of starting another, and copy the delivered answer
+   to `.prove-then-fix/advisor-<n>.md` yourself when the agent cannot write.
+2. **`codex exec`** directly — no wrapper needed:
    ```bash
    codex exec --sandbox read-only --ephemeral --skip-git-repo-check \
      -C "$(git rev-parse --show-toplevel)" \
@@ -53,12 +64,12 @@ Do not approve. Return only concrete objections and experiments. If you find not
    With `-C <repo>` the advisor can read the workspace. Keep root-cause guesses out of
    `notes.md` until P2 has passed (they belong to P3 anyway), so the prompt's "no theory" rule
    holds in practice.
-2. **Any other second-model CLI** with a non-interactive mode, run in whatever read-only or
+3. **Any other second-model CLI** with a non-interactive mode, run in whatever read-only or
    plan mode it offers (`claude -p --permission-mode plan`, for example). A CLI with no way to
    stop it from editing is skipped, not trusted. Same prompt, same output file.
-3. **A clean-context subagent**, if the harness has them. Hand it only the prompt above — not the
+4. **A clean-context subagent**, if the harness has them. Hand it only the prompt above — not the
    conversation, not your notes. The point is a reviewer that has not seen your reasoning.
-4. **Your own separate pass.** Answer the five questions in writing in `notes.md`, one at a time,
+5. **Your own separate pass.** Answer the five questions in writing in `notes.md`, one at a time,
    before reading your earlier notes again. Weaker, but still better than none.
 
 Record which executor ran, in `state.json`.
