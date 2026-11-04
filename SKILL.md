@@ -3,6 +3,7 @@ name: prove-then-fix
 description: Repro-first bug fixing, invoked explicitly. Builds a reproduction that fails while the bug exists, fixes with the reproduction frozen, then proves the fix — repro green unchanged, existing tests unchanged, reverting the fix makes it red again — or escalates with a dossier when the bug does not reproduce. Takes an issue URL, a bug report or a description; resumes from an existing `.prove-then-fix/` workspace.
 argument-hint: "<issue url, bug report or description>"
 disable-model-invocation: true
+license: MIT
 ---
 
 # prove-then-fix
