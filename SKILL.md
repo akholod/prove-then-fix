@@ -51,6 +51,7 @@ Everything the skill produces lives in one folder, outside git:
   profile.json      how to start the app (browser bugs without a Playwright webServer)
   fix.patch         the product diff, captured after the fix; drives the causality check
   repro/            tests, scripts, fixtures, local playwright config — the files you author
+  exp/              experiments: P2 objections, P3 hypotheses, P5 side checks; never hashed
   runs/             runner output (test-results, reports); never hashed
   media/            screenshots, before/after video
   notes.md          iteration log, advisor answers, escalation dossier
@@ -59,11 +60,17 @@ Everything the skill produces lives in one folder, outside git:
 **Where it lives: the directory the skill was invoked in**, unless the user names another place.
 Not the root of the repo the bug turns out to be in: invoked from `apps/`, which holds two repos
 `apps/web` and `apps/api`, the workspace is `apps/.prove-then-fix/`, never
-`apps/web/.prove-then-fix/`. Record its absolute path as `workspace` and the repos the fix touches
-as `targets` in `state.json`. When the workspace is not at a target's root, git commands for that
-target run as `git -C <target>` and refer to workspace files by absolute path (`$PTF/fix.patch`,
-`PTF` being the workspace's absolute path).
-A resumed session looks for `state.json` in the invocation directory.
+`apps/web/.prove-then-fix/`. Record the repos the fix touches as `targets` in `state.json`. When
+the workspace is not at a target's root, git commands for that target run as `git -C <target>`
+and refer to workspace files by absolute path (`$PTF/fix.patch`). A resumed session looks for
+`state.json` in the invocation directory.
+
+"Invocation directory" means the directory the session started in, before any `cd` — not the
+shell's current directory at the moment you create the folder: after a few `cd` into a sub-repo
+the two differ, and that is how a workspace ends up inside a repo whose lint and commit hook it
+then breaks. Resolve it once, at the start of P0, to an absolute path, store the workspace path
+as `workspace` in `state.json`, and use it as `$PTF` in every command; the references write
+`.prove-then-fix/` only for brevity. If you cannot tell where the session started, ask.
 
 Create it as the first act of P0. If the invocation directory is inside a git work tree, add
 `.prove-then-fix/` to that repo's exclude file (`git rev-parse --git-path info/exclude`; it keeps
@@ -71,12 +78,12 @@ the repo's own files untouched). If it is inside no repo (a plain folder of repo
 nothing to exclude: do not create a `.gitignore` there. Being outside git does not make it
 invisible to the project's tools: a package manager can adopt it as a workspace package and a
 linter can scan it. So no `package.json` and no installs inside it, no tracked file (lockfile
-included) changed by the skill's tooling, and no project config edited to make room for it — see "Tools the project does not have" and "Project checks that scan
-the workspace" in [references/repro-ladder.md](references/repro-ladder.md). A new session reads
-`state.json` and resumes at the recorded phase, so write state as you go, not at the end. Do not
-delete the folder unless asked: it is the evidence trail, and the report points into it. The
-schema, the baseline procedure and the causality mechanics are in
-[references/report.md](references/report.md).
+included) changed by the skill's tooling, and no project config edited to make room for it — see
+"Tools the project does not have" and "Project checks that scan the workspace" in
+[references/repro-ladder.md](references/repro-ladder.md). A new session reads `state.json` and
+resumes at the recorded phase, so write state as you go, not at the end. Do not delete the folder
+unless asked: it is the evidence trail, and the report points into it. The schema, the baseline
+procedure and the causality mechanics are in [references/report.md](references/report.md).
 
 ## Phases
 
@@ -99,8 +106,9 @@ later phase is cheap only because the earlier one is done.
   what the report "really" shows go to
   `${XDG_CACHE_HOME:-$HOME/.cache}/prove-then-fix/<invocation-dir-name>/sealed.md`, outside the
   invocation directory, and nothing in the workspace points to that path; `state.json` holds
-  `"hypothesis": "sealed"`. The advisor runs in the invocation directory and reads the workspace. The expected
-  assertion and the signature are not sealed: they are in the repro anyway. The seal is
+  `"hypothesis": "sealed"`. The advisor runs in the invocation directory and reads the
+  workspace. The expected assertion and the signature are not sealed: they are in the repro
+  anyway. The seal is
   best-effort (a read-only advisor can still read outside the repo), so before the P2 call `grep`
   the workspace for your theory. After P2, copy the sealed file into `notes.md` and the
   hypothesis into `state.json`.
@@ -155,6 +163,9 @@ objection in mind; do not patch the same test until it is accepted.
   experiment that separates the top two. Test them one at a time; ask the advisor again when
   two hypotheses stay tied. Three hypotheses eliminated in a row with nothing left is an
   escalation, not a reason to start editing.
+- Experiment scripts and their configs go in `exp/`, never in `repro/`: `repro/` is hashed and
+  frozen, and a probe added there breaks the freeze or slips into the gate. An experiment may
+  import from `repro/`; the repro never imports from `exp/`.
 - Experiments may instrument product code (logging, a temporary assertion). That is not a fix
   attempt and does not start the freeze — but revert it before P4 (`git diff` against the
   baseline ref must show nothing), or it ends up in the fix patch. Bisection and differential

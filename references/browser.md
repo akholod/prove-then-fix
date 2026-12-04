@@ -178,6 +178,21 @@ await expect(page.getByRole('tooltip')).toBeVisible();   // asserted while the f
 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 ```
 
+## Viewport from the evidence, not a guess
+
+Layout bugs on phones often depend on the width, so take it from what the reporter had, in this
+order, and record the value and its source under `decisions:`:
+
+1. The device model in the report → its CSS viewport (Playwright's `devices[...]` has most).
+2. A screen recording or screenshot: frame width in pixels ÷ the device pixel ratio. A 1080 px
+   wide recording from a DPR 2.625 phone is 411 CSS px. Use `ffprobe` for the frame size.
+3. Only when the frame is scaled or cropped: calibrate on a known element — measure a fixed-width
+   element (a button, an icon) on the frame and in your run, and scale. Text is a poor ruler:
+   fonts render differently on the device.
+
+If the bug does not reproduce at the chosen width, try the neighbouring common widths (360, 390,
+412, 430) before concluding it is not a width problem.
+
 ## Emulation is not the device
 
 A phone profile (`devices['Pixel 7']`: touch, no hover, mobile viewport) reproduces what depends
