@@ -9,6 +9,8 @@ file's path is not written here (the advisor reads this file).
 ```json
 {
   "version": 1,
+  "workspace": "/abs/path/<invocation dir>/.prove-then-fix",
+  "targets": ["web"],
   "hypothesis": "sealed",
   "symptoms": ["<each thing the reporter saw>", "…"],
   "toolchain": { "deps_dir": "<outside the repo, or null when the project has everything>" },
@@ -101,6 +103,11 @@ route, a CLI command, an exported API — run the existing test that covers it, 
 call. Name them in the report under `adjacent entry points checked:`.
 
 ## Causality check
+
+Commands below assume the workspace sits at the target's root. When it sits above it (the skill
+was invoked in a parent folder), run each git command as `git -C <target>` and give the patch by
+absolute path, `"$PTF/fix.patch"`: `git -C` changes directory before reading its arguments. A fix
+spanning several targets gets one baseline ref and one `fix-<target>.patch` per target.
 
 The repro went green after the fix. The check establishes that the *fix* did it: remove the fix,
 leave the repro untouched, and the signature must come back.

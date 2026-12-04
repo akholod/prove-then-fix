@@ -55,13 +55,13 @@ skip 1 and start with 2: its subagents run Claude models, the same family as you
 2. **`codex exec`** directly — no wrapper needed:
    ```bash
    codex exec --sandbox read-only --ephemeral --skip-git-repo-check \
-     -C "$(git rev-parse --show-toplevel)" \
+     -C "<invocation dir, the one holding .prove-then-fix/>" \
      -o .prove-then-fix/advisor-<n>.md - < .prove-then-fix/advisor-prompt.md
    ```
    `--sandbox read-only` keeps the advisor from editing anything, `--ephemeral` keeps it out of
    codex's session history, the prompt comes through stdin so nothing needs escaping, `-o` writes
    the final answer into the workspace. Probe with `codex --version`.
-   With `-C <repo>` the advisor can read the workspace, `state.json` and `notes.md` included.
+   With `-C` on that directory the advisor can read the workspace and the target repos, `state.json` and `notes.md` included.
    That is why P0 seals the hypothesis and every root-cause guess in a file outside the repo
    until P2 has passed; before the call, `grep` the workspace for them. Unseal after the gate.
 3. **Any other second-model CLI** with a non-interactive mode, run in whatever read-only or

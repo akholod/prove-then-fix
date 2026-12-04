@@ -90,8 +90,8 @@ decisions:      used chromium only for the repro; full suite took 3m so not scop
 risks:          none open
 ```
 
-Everything the agent produced along the way lives in one folder at the repo root, kept out of git
-through `.git/info/exclude`:
+Everything the agent produced along the way lives in one folder in the directory you invoked it
+from (not inside a sub-repo, unless you say so), kept out of git through `.git/info/exclude`:
 
 ```
 .prove-then-fix/

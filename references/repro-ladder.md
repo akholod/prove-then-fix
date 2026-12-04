@@ -82,10 +82,10 @@ picked up by the project's package manager: with a `pnpm-workspace.yaml` at the 
 there writes into the project's `pnpm-lock.yaml`. Being in `.git/info/exclude` does not stop that.
 
 ```bash
-DEPS="${XDG_CACHE_HOME:-$HOME/.cache}/prove-then-fix/<repo-name>/deps"   # survives a new session
+DEPS="${XDG_CACHE_HOME:-$HOME/.cache}/prove-then-fix/<invocation-dir-name>/deps"   # survives a new session
 mkdir -p "$DEPS" && cd "$DEPS" && pnpm init >/dev/null && pnpm add -D @playwright/test
 pnpm exec playwright install chromium
-ln -s "$DEPS/node_modules" <repo>/.prove-then-fix/repro/node_modules  # imports resolve from repro/
+ln -s "$DEPS/node_modules" "$PTF/repro/node_modules"  # imports resolve from repro/
 ```
 
 Run its binary by path (`"$DEPS/node_modules/.bin/playwright" test -c …`; `npx` from the repo

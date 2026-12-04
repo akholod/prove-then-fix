@@ -91,7 +91,9 @@ Then look at `base` for anything path-relative — `globalSetup`, `globalTeardow
 with its own `testDir`/`testMatch`, `storageState` — and make those absolute (`path.resolve`
 against the project root), because they now resolve against `.prove-then-fix/repro/`. In a
 `"type": "module"` project `__dirname` does not exist, and in a CommonJS one `import.meta` does
-not. Commands in this skill run from the repo root, so `process.cwd()` is the root in both. An auth
+not. Commands in this skill run from the invocation directory, so resolve the target against
+`process.cwd()` in both. Relative paths in these examples (`../..`) assume the workspace sits at
+the target's root; one level up, they gain the target's folder (`../../web/playwright.config`). An auth
 setup project that silently finds nothing is the usual reason a repro "cannot log in".
 
 Run `--list` first and confirm the test is actually discovered: a config that finds zero tests
@@ -123,7 +125,7 @@ inherit, so the workspace config stands alone and starts the app from the profil
 // .prove-then-fix/repro/playwright.config.ts
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
-const root = process.cwd();          // run from the repo root; works in ESM and CommonJS
+const root = path.resolve('.');      // the target, relative to the invocation dir: 'web' from apps/
 
 export default defineConfig({
   testDir: '.', testMatch: /.*\.repro\.(ts|js)$/,

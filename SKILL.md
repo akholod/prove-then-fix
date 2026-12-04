@@ -42,7 +42,7 @@ tests 22–33% of the time, and iterating code until the test goes green makes t
 
 ## Workspace: `.prove-then-fix/`
 
-Everything the skill produces lives in one folder at the repo root, outside git:
+Everything the skill produces lives in one folder, outside git:
 
 ```
 .prove-then-fix/
@@ -56,12 +56,22 @@ Everything the skill produces lives in one folder at the repo root, outside git:
   notes.md          iteration log, advisor answers, escalation dossier
 ```
 
-Create it as the first act of P0 and add `.prove-then-fix/` to `.git/info/exclude` (it keeps the
-repo's own files untouched; fall back to a `.gitignore` line and say so in the report if there is
-no `.git`). Being outside git does not make it invisible to the project's tools: a package manager
-can adopt it as a workspace package and a linter can scan it. So no `package.json` and no installs
-inside it, no tracked file (lockfile included) changed by the skill's tooling, and no project config
-edited to make room for it — see "Tools the project does not have" and "Project checks that scan
+**Where it lives: the directory the skill was invoked in**, unless the user names another place.
+Not the root of the repo the bug turns out to be in: invoked from `apps/`, which holds two repos
+`apps/web` and `apps/api`, the workspace is `apps/.prove-then-fix/`, never
+`apps/web/.prove-then-fix/`. Record its absolute path as `workspace` and the repos the fix touches
+as `targets` in `state.json`. When the workspace is not at a target's root, git commands for that
+target run as `git -C <target>` and refer to workspace files by absolute path (`$PTF/fix.patch`,
+`PTF` being the workspace's absolute path).
+A resumed session looks for `state.json` in the invocation directory.
+
+Create it as the first act of P0. If the invocation directory is inside a git work tree, add
+`.prove-then-fix/` to that repo's exclude file (`git rev-parse --git-path info/exclude`; it keeps
+the repo's own files untouched). If it is inside no repo (a plain folder of repos), there is
+nothing to exclude: do not create a `.gitignore` there. Being outside git does not make it
+invisible to the project's tools: a package manager can adopt it as a workspace package and a
+linter can scan it. So no `package.json` and no installs inside it, no tracked file (lockfile
+included) changed by the skill's tooling, and no project config edited to make room for it — see "Tools the project does not have" and "Project checks that scan
 the workspace" in [references/repro-ladder.md](references/repro-ladder.md). A new session reads
 `state.json` and resumes at the recorded phase, so write state as you go, not at the end. Do not
 delete the folder unless asked: it is the evidence trail, and the report points into it. The
@@ -87,9 +97,9 @@ later phase is cheap only because the earlier one is done.
   Z is the exact failure signal you will look for; it becomes the repro's assertion.
 - **Seal your theory until P2 passes.** The hypothesis line and every guess about cause or about
   what the report "really" shows go to
-  `${XDG_CACHE_HOME:-$HOME/.cache}/prove-then-fix/<repo-name>/sealed.md`, outside the repo, and
-  nothing in the workspace points to that path; `state.json` holds `"hypothesis": "sealed"`. The
-  advisor runs with the repo as its working directory and reads the workspace. The expected
+  `${XDG_CACHE_HOME:-$HOME/.cache}/prove-then-fix/<invocation-dir-name>/sealed.md`, outside the
+  invocation directory, and nothing in the workspace points to that path; `state.json` holds
+  `"hypothesis": "sealed"`. The advisor runs in the invocation directory and reads the workspace. The expected
   assertion and the signature are not sealed: they are in the repro anyway. The seal is
   best-effort (a read-only advisor can still read outside the repo), so before the P2 call `grep`
   the workspace for your theory. After P2, copy the sealed file into `notes.md` and the
@@ -223,6 +233,7 @@ A dead-end report saves the next person the same hours and often closes issues a
 | "Write a red test anyway, it won't reproduce" | Fabrication; `NOT-YET-REPRODUCED` is the honest result |
 | "I recorded a video, so it's reproduced" | A video without an assertion is an illustration, not a gate |
 | "It reproduces in device emulation, so it's the same bug" | Emulated touch is not a phone; what emulation did not show goes under `not reproduced:` and `device check:` |
+| "The bug is in `apps/web`, so the workspace goes there" | It goes where the skill was invoked; the user looks for it there, and a resumed session too |
 | "I'll just `pnpm add` it in the workspace" | The repo's workspace config adopts the folder and the lockfile changes |
 
 ## Tools: required vs optional
