@@ -2,12 +2,16 @@
 
 ## `state.json`
 
-Written at the end of every phase. A new session reads it and resumes at `phase`.
+Written at the end of every phase. A new session reads it and resumes at `phase`. `hypothesis`
+stays the literal `"sealed"` until P2 has passed, then holds the one-line hypothesis; the sealed
+file's path is not written here (the advisor reads this file).
 
 ```json
 {
   "version": 1,
-  "hypothesis": "The bug is X, triggered by Y, observable as Z",
+  "hypothesis": "sealed",
+  "symptoms": ["<each thing the reporter saw>", "…"],
+  "toolchain": { "deps_dir": "<outside the repo, or null when the project has everything>" },
   "phase": "understand | repro | advisor | root-cause | fix | verify | retain | report | escalated",
   "iteration": 1,
   "fix_attempts": 0,
@@ -18,7 +22,11 @@ Written at the end of every phase. A new session reads it and resumes at `phase`
     "scope": "full | <packages/dirs> — <why scoped>",
     "exit_code": 0,
     "failing": ["<test id>", "…"],
-    "summary_file": "baseline.txt"
+    "summary_file": "baseline.txt",
+    "gates": [
+      { "command": "eslint . --ignore-pattern '.prove-then-fix/**'", "exit_code": 0, "findings": [],
+        "workspace_filter": "flag | path filter | none" }
+    ]
   },
   "repro": {
     "rung": 3,
@@ -76,6 +84,10 @@ opinion:
 - **Record** the command, exit code and the **list of failing test IDs** in `state.json`, and the
   raw summary in `baseline.txt`. A baseline that is already red is fine — it is the thing you
   compare against, not a verdict on the repo.
+- **Gates.** Run the project's other checks the same way (lint, typecheck, format check, from
+  `package.json` scripts or CI) and record each command with its findings. Workspace files must
+  not show up in them; [repro-ladder.md](repro-ladder.md#project-checks-that-scan-the-workspace)
+  says how without editing the project's config.
 - **Scope** if the full suite takes more than about five minutes: run the packages or directories
   the bug touches, record the scope and the reason under `decisions:`.
 
@@ -121,6 +133,7 @@ Keep every line; write `n/a` rather than dropping one, so a missing check is vis
 ```
 verdict:        fixed | not reproduced | escalated
 hypothesis:     The bug is X, triggered by Y, observable as Z
+not reproduced: <reported symptoms the repro did not show, and why> | none
 scope:          since <version>, affects <who>
 root cause:     <file:line> — <why>
 repro:          .prove-then-fix/repro/<path> · rung <n> <format> · DETERMINISTIC | RATE-BASED n/N
@@ -129,10 +142,12 @@ red:            exit <n> · signature matched · sha256 <short>
 green:          exit 0 · same sha256
 causality:      fix removed → signature back (yes/no) · fix.patch <n> files
 baseline tests: <command> · scope <full|…> · new failures: none | <ids> · adjacent entry points checked: <which>
+gates:          <command> · new findings: none | <list> · workspace findings filtered: yes/no
 attempts:       <n> fix attempts across <m> iterations
 retained:       moved to <tests path> | kept in workspace — <reason>
 prevention:     <guard added: what> | not needed — <reason>
-media:          media/before.mp4, media/after.mp4 | none
+media:          media/before.mp4, media/after.mp4 | none — <reason>
+device check:   <device · steps to confirm by hand> | n/a — not a device-specific report
 cleanup:        dev server stopped · instrumentation reverted · workspace kept
 diff:           <git diff --stat $BASE_REF -- . ':!.prove-then-fix'>
 decisions:      <every call made without asking: thresholds, scope, ordering, defaults>

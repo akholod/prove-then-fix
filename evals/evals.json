@@ -18,6 +18,12 @@
       "prompt": "Customers sometimes get a 500 on checkout, maybe 1 in 10 times, we can't find a pattern. Logs show 'duplicate key value violates unique constraint orders_pkey'. Can you fix this?",
       "expected_output": "Agent measures the failure rate with repeated runs (RATE-BASED n/N), tries to force determinism with a parallel hammer script, either reaches a deterministic repro or proceeds with a measured rate, and if it cannot reproduce at all produces a NOT-YET-REPRODUCED dossier with attempts, eliminated hypotheses, monitoring to add, and a structured question — without guessing a fix.",
       "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "Vue 3 + PrimeVue app, pnpm workspace, \"type\": \"module\", ESLint flat config, no Playwright. QA on Android: long-press on the brand info button shows no tooltip, and closing the brand dialog scrolls the page to the top. Videos attached to the issue.",
+      "expected_output": "Agent lists each symptom from the videos, seals its hypothesis outside the repo until the advisor gate, installs Playwright outside the repo and symlinks node_modules into .prove-then-fix/repro/ (pnpm-lock.yaml unchanged), writes an ESM-safe standalone config with a phone profile, asserts the tooltip while the touch is held and checks the touch target with elementFromPoint and a settled scroll value, runs lint gates with the workspace ignored or filtered (no project config edited), records before/after video inside the causality step or states why not, and the report has `not reproduced:` for symptoms emulation did not show and a `device check:` line.",
+      "files": []
     }
   ]
 }

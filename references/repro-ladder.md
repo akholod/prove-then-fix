@@ -74,6 +74,49 @@ leading dot in import paths, Rust integration tests must live in `tests/`, Maven
 repro (`*_repro_test.go`, `repro_<slug>.rs`), and record its path in `repro.files`. It is still a
 repro, not product code: frozen, hashed, and moved or deleted in P6 like the rest.
 
+## Tools the project does not have
+
+When the repro needs a package the project lacks (Playwright in a project without e2e, a test
+runner), install it **outside the repo**. Inside it, a `package.json` under `.prove-then-fix/` is
+picked up by the project's package manager: with a `pnpm-workspace.yaml` at the root, `pnpm add`
+there writes into the project's `pnpm-lock.yaml`. Being in `.git/info/exclude` does not stop that.
+
+```bash
+DEPS="${XDG_CACHE_HOME:-$HOME/.cache}/prove-then-fix/<repo-name>/deps"   # survives a new session
+mkdir -p "$DEPS" && cd "$DEPS" && pnpm init >/dev/null && pnpm add -D @playwright/test
+pnpm exec playwright install chromium
+ln -s "$DEPS/node_modules" <repo>/.prove-then-fix/repro/node_modules  # imports resolve from repro/
+```
+
+Run its binary by path (`"$DEPS/node_modules/.bin/playwright" test -c …`; `npx` from the repo
+root will not find it and may download another copy) and record `DEPS` in `state.json` under
+`toolchain.deps_dir`. The `node_modules` link is not a file you authored: keep it out of
+`repro.files`. Do not install a second copy of a package the project
+already has; two `@playwright/test` copies refuse to load together.
+
+After any install, `git status --porcelain` must be what it was in P0. A changed lockfile or
+manifest is a product change you did not mean to make: restore it before going further.
+
+## Project checks that scan the workspace
+
+Linters, formatters and type checkers do not read `.git/info/exclude`. ESLint's flat config lints
+dot-directories, so `lint:check` fails on the repro files; a `tsc`/`vue-tsc` whose `include`
+reaches the workspace typechecks them (it has no ignore flag: filter its findings). Do not edit
+the project's config to exclude the workspace, and do not move the workspace out of the repo for
+the gate run (a crash leaves the evidence outside, and a resumed session finds no `state.json`).
+Instead:
+
+- Pass an ignore flag when the gate's tool takes one: `eslint …
+  --ignore-pattern '.prove-then-fix/**'`; for Prettier 3, `--ignore-path` replaces its defaults,
+  so repeat it: `--ignore-path .gitignore --ignore-path .prettierignore --ignore-path <file
+  listing the workspace>`. With a `package.json` script this means calling the tool directly with the script's arguments plus the flag; record the
+  command in `state.json`.
+- Otherwise run the gate as is and compare findings with the baseline after dropping every finding
+  whose path starts with `.prove-then-fix/`. Record that filter under `decisions:`.
+
+Name repro files so the project's own test runners do not match them (`*.repro.ts`, not
+`*.test.ts`) unless you run them through that runner on purpose, as in the table above.
+
 ## Pass-then-invert
 
 When you cannot get a failing test to fail for the right reason, flip the task:

@@ -61,9 +61,9 @@ skip 1 and start with 2: its subagents run Claude models, the same family as you
    `--sandbox read-only` keeps the advisor from editing anything, `--ephemeral` keeps it out of
    codex's session history, the prompt comes through stdin so nothing needs escaping, `-o` writes
    the final answer into the workspace. Probe with `codex --version`.
-   With `-C <repo>` the advisor can read the workspace. Keep root-cause guesses out of
-   `notes.md` until P2 has passed (they belong to P3 anyway), so the prompt's "no theory" rule
-   holds in practice.
+   With `-C <repo>` the advisor can read the workspace, `state.json` and `notes.md` included.
+   That is why P0 seals the hypothesis and every root-cause guess in a file outside the repo
+   until P2 has passed; before the call, `grep` the workspace for them. Unseal after the gate.
 3. **Any other second-model CLI** with a non-interactive mode, run in whatever read-only or
    plan mode it offers (`claude -p --permission-mode plan`, for example). A CLI with no way to
    stop it from editing is skipped, not trusted. Same prompt, same output file.

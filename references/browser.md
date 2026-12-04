@@ -89,15 +89,18 @@ export default defineConfig({
 
 Then look at `base` for anything path-relative — `globalSetup`, `globalTeardown`, a `setup` project
 with its own `testDir`/`testMatch`, `storageState` — and make those absolute (`path.resolve`
-against the project root), because they now resolve against `.prove-then-fix/repro/`. An auth
+against the project root), because they now resolve against `.prove-then-fix/repro/`. In a
+`"type": "module"` project `__dirname` does not exist, and in a CommonJS one `import.meta` does
+not. Commands in this skill run from the repo root, so `process.cwd()` is the root in both. An auth
 setup project that silently finds nothing is the usual reason a repro "cannot log in".
 
 Run `--list` first and confirm the test is actually discovered: a config that finds zero tests
 still exits non-zero, which looks like red and is not.
 
 ```bash
-npx playwright test -c .prove-then-fix/repro/playwright.config.ts --list
-npx playwright test -c .prove-then-fix/repro/playwright.config.ts
+PW='npx playwright'    # project has Playwright; else PW="$DEPS/node_modules/.bin/playwright"
+$PW test -c .prove-then-fix/repro/playwright.config.ts --list
+$PW test -c .prove-then-fix/repro/playwright.config.ts
 ```
 
 Reuse the project's fixtures (login, seeded data) by importing its `test` object instead of
@@ -109,6 +112,80 @@ exactly the bugs that need an honest run.
 
 Probe for Playwright with `grep -q '"@playwright/test"' package.json`, not `npx playwright
 --version`: in a project without it, `npx` may try to download the package.
+
+### No Playwright in the project
+
+Install it outside the repo and link `node_modules` into `repro/` (recipe in
+[repro-ladder.md](repro-ladder.md#tools-the-project-does-not-have)). There is no base config to
+inherit, so the workspace config stands alone and starts the app from the profile:
+
+```ts
+// .prove-then-fix/repro/playwright.config.ts
+import { defineConfig, devices } from '@playwright/test';
+import path from 'node:path';
+const root = process.cwd();          // run from the repo root; works in ESM and CommonJS
+
+export default defineConfig({
+  testDir: '.', testMatch: /.*\.repro\.(ts|js)$/,
+  outputDir: '../runs/assert', reporter: 'list', retries: 0,
+  use: { baseURL: 'http://localhost:4173', headless: true, video: 'off' },
+  projects: [{ name: 'repro', use: { ...devices['Pixel 7'] } }],   // touch bug; 'Desktop Chrome' otherwise
+  // example for a Vite app: take the build and serve commands from the profile
+  webServer: { command: 'pnpm build && pnpm preview --port 4173 --strictPort', cwd: root,
+               url: 'http://localhost:4173', reuseExistingServer: false, timeout: 180_000 },
+});
+```
+
+Serving a build rather than a dev server means every `git apply` in P5 needs a rebuild; with
+`reuseExistingServer: false` and the build inside `command`, each run rebuilds by itself.
+
+## Touch, gestures and transient UI
+
+Each rule below is an objection an advisor raised against a real repro that the first version
+missed:
+
+- **Assert while the state should exist.** A tooltip, a popover or a pressed state can be hidden
+  by the event that ends the gesture (PrimeVue hides tooltips on `click`, which a touch release
+  synthesises). Check it while the finger is still down, not after release; otherwise a correct
+  fix can still fail the repro.
+- **Confirm the target of coordinate input.** CDP touch events go to a point, not an element.
+  Before the gesture, assert `document.elementFromPoint(x, y)` is the element you mean (or inside
+  it).
+- **Wait for values to settle.** Scroll position, layout and animations change over several
+  frames. Poll until two reads in a row match (or a timeout), then assert; one sample can catch
+  the middle of a transition.
+- **Log the event chain.** Record the `touchstart`/`pointerdown`/`contextmenu`/`click` sequence
+  the page received; it shows whether the emulated gesture is the gesture the report describes.
+
+Long-press in Chromium, held for a set time:
+
+Chromium only, and the project must use a touch profile (`hasTouch: true`, as the phone devices
+have); on a desktop profile touch listeners may not fire the way they would on a phone.
+
+```ts
+const btn = page.getByRole('button', { name: 'Brand info' });
+const box = (await btn.boundingBox())!;
+const x = box.x + box.width / 2, y = box.y + box.height / 2;
+expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.ariaLabel,
+  [x, y])).toBe('Brand info');                           // the point really is on the button
+const cdp = await page.context().newCDPSession(page);
+const pt = [{ x, y }];
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt });
+await page.waitForTimeout(1000);
+await expect(page.getByRole('tooltip')).toBeVisible();   // asserted while the finger is down
+await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+```
+
+## Emulation is not the device
+
+A phone profile (`devices['Pixel 7']`: touch, no hover, mobile viewport) reproduces what depends
+on media queries and touch events. It does not reproduce the browser's own gesture handling:
+long-press, context menus, text selection, scroll inertia and click synthesis differ between CDP
+emulation and Chrome on Android or Safari on iOS. When the report came from a real device:
+
+- every symptom from the report that emulation did not show goes under `not reproduced:` in the
+  report (for example: "QA's long-press opened the brand page; in emulation it opens the dialog");
+- the report gets a `device check:` line with the device and the steps to confirm the fix by hand.
 
 ## Route A: drive the app by hand
 
@@ -130,8 +207,10 @@ Use `playwright-cli` if installed (`playwright-cli open <url>`, `snapshot`, `cli
 
 ## Before/after video
 
-Record only after P5 step 3 has established the causality check, and in a **separate** run from
-the assertion: `slowMo` is for human eyes.
+Record in a **separate** run from the assertion (`slowMo` is for human eyes), inside the P5
+causality check: "before" right after the reverted run has shown the signature, "after" right
+after the restored run is green. If the signature did not come back, record nothing: the causality
+check failed, and a "before" video would illustrate a bug that was not there.
 
 ```ts
 // .prove-then-fix/repro/playwright.demo.config.ts
@@ -140,7 +219,7 @@ import base from './playwright.config';
 export default defineConfig({
   ...base,
   outputDir: process.env.PTF_MEDIA_DIR ?? '../media/run',   // Playwright wipes outputDir on each run
-  use: { ...base.use, video: { mode: 'on', size: { width: 1280, height: 800 } },
+  use: { ...base.use, video: 'on',      // size follows the viewport; a phone profile stays a phone
          launchOptions: { slowMo: 400 } },
 });
 ```
@@ -148,15 +227,16 @@ export default defineConfig({
 Recipe, so the two recordings differ only in the code:
 
 1. Reset the test data.
-2. Remove the fix with `git apply -R .prove-then-fix/fix.patch` (the same patch the causality
-   check used, see [report.md](report.md)). Wait for the dev server to reload. Record **before**:
+2. With the fix removed by the causality check (`git apply -R .prove-then-fix/fix.patch`, see
+   [report.md](report.md)) and the app reloaded or rebuilt, record **before**:
    ```bash
-   PTF_MEDIA_DIR=../media/before npx playwright test -c .prove-then-fix/repro/playwright.demo.config.ts
+   PTF_MEDIA_DIR=../media/before $PW test -c .prove-then-fix/repro/playwright.demo.config.ts
    ```
    Confirm the bug happened in the application's state (database row, API response), not only
    on the video.
-3. Restore with `git apply .prove-then-fix/fix.patch`, wait for reload, reset the data again,
-   record **after** into `PTF_MEDIA_DIR=../media/after`. Confirm the fix in the same state.
+3. After the causality check restores the fix (`git apply .prove-then-fix/fix.patch`) and the app
+   reloads or rebuilds, reset the data again and record **after** into
+   `PTF_MEDIA_DIR=../media/after`. Confirm the fix in the same state.
 4. Same scenario, same data, same viewport in both. The first and last frames should look at the
    same place in the DOM so a viewer can compare.
 5. The video is `video.webm` inside a per-test subfolder of `outputDir`. Encode for a PR:
